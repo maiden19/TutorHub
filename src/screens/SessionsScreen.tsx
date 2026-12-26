@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -15,12 +15,16 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { sessions } from '../data/sessions';
 import SessionCard from '../components/SessionCard';
 import { useBookingStore } from '../store/bookingStore';
+import { useFilterStore } from '../store/useFilterStore';
 import { useTheme } from '../context/ThemeContext';
+import { filterSessions } from '../utils/filterSessions';
+
 import type { RootStackParamList } from '../navigation/types';
+import type { Category } from '../types/tutoring';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const categories = [
+const categories: (Category | 'All')[] = [
   'All',
   'Programming',
   'Math',
@@ -35,20 +39,17 @@ export default function SessionsScreen() {
 
   const bookings = useBookingStore((state) => state.bookings);
 
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const search = useFilterStore((state) => state.search);
+  const selectedCategory = useFilterStore((state) => state.category);
+  const setSearch = useFilterStore((state) => state.setSearch);
+  const setCategory = useFilterStore((state) => state.setCategory);
+  const clearFilters = useFilterStore((state) => state.clearFilters);
 
-  const filteredSessions = sessions.filter((session) => {
-    const matchesSearch =
-      session.subject.toLowerCase().includes(search.toLowerCase()) ||
-      session.tutor.toLowerCase().includes(search.toLowerCase());
-
-    const matchesCategory =
-      selectedCategory === 'All' ||
-      session.category === selectedCategory;
-
-    return matchesSearch && matchesCategory;
-  });
+  const filteredSessions = filterSessions(
+    sessions,
+    search,
+    selectedCategory,
+  );
 
   return (
     <ScrollView
@@ -95,14 +96,12 @@ export default function SessionsScreen() {
                   borderColor: colors.border,
                 },
               ]}
-              onPress={() => setSelectedCategory(category)}
+              onPress={() => setCategory(category)}
             >
               <Text
                 style={[
                   styles.categoryText,
-                  {
-                    color: selected ? '#FFFFFF' : colors.text,
-                  },
+                  { color: selected ? '#FFFFFF' : colors.text },
                 ]}
               >
                 {category}
@@ -112,9 +111,17 @@ export default function SessionsScreen() {
         })}
       </View>
 
-      <Text style={[styles.count, { color: colors.secondaryText }]}>
-        {filteredSessions.length} sessions available
-      </Text>
+      <View style={styles.countRow}>
+        <Text style={[styles.count, { color: colors.secondaryText }]}>
+          {filteredSessions.length} sessions available
+        </Text>
+
+        <Pressable onPress={clearFilters}>
+          <Text style={[styles.clearText, { color: colors.primary }]}>
+            Clear filters
+          </Text>
+        </Pressable>
+      </View>
 
       {filteredSessions.length > 0 ? (
         filteredSessions.map((session) => {
@@ -140,7 +147,7 @@ export default function SessionsScreen() {
         })
       ) : (
         <Text style={[styles.empty, { color: colors.secondaryText }]}>
-          No tutoring sessions found.
+          No sessions match your search.
         </Text>
       )}
     </ScrollView>
@@ -190,9 +197,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  countRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   count: {
     fontSize: 11,
-    marginBottom: 10,
+  },
+  clearText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   empty: {
     textAlign: 'center',
