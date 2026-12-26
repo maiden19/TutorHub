@@ -13,6 +13,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 
 import { sessions } from '../data/sessions';
+import { distanceM } from '../utils/distance';
 import { useBookingStore } from '../store/bookingStore';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -34,31 +35,6 @@ const dayNumbers: Record<string, number> = {
   Fri: 5,
   Sat: 6,
 };
-
-function calculateDistance(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-) {
-  const earthRadius = 6371000;
-  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-
-  const latitudeDifference = toRadians(lat2 - lat1);
-  const longitudeDifference = toRadians(lon2 - lon1);
-
-  const value =
-    Math.sin(latitudeDifference / 2) ** 2 +
-    Math.cos(toRadians(lat1)) *
-      Math.cos(toRadians(lat2)) *
-      Math.sin(longitudeDifference / 2) ** 2;
-
-  return (
-    earthRadius *
-    2 *
-    Math.atan2(Math.sqrt(value), Math.sqrt(1 - value))
-  );
-}
 
 function getNextSessionDate(day: string, startTime: string) {
   const targetDay = dayNumbers[day];
@@ -159,7 +135,7 @@ export default function SessionDetailsScreen({
         accuracy: Location.Accuracy.High,
       });
 
-      const distanceInMeters = calculateDistance(
+      const distanceInMeters = distanceM(
         position.coords.latitude,
         position.coords.longitude,
         session.lat,
