@@ -1,0 +1,56 @@
+
+import type { Booking } from '../types/tutoring';
+import { supabase } from '../config/supabase';
+
+export type NewBooking = Omit<
+  Booking,
+  'id' | 'created_at' | 'status'
+>;
+
+export const bookingService = {
+  async fetchBookings(userId: string): Promise<Booking[]> {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    return (data ?? []) as Booking[];
+  },
+
+  async addBooking(booking: NewBooking): Promise<Booking> {
+    const { data, error } = await supabase
+      .from('bookings')
+      .insert(booking)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return data as Booking;
+  },
+
+  async cancelBooking(bookingId: number): Promise<Booking> {
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ status: 'Cancelled' })
+      .eq('id', bookingId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return data as Booking;
+  },
+
+  async checkInBooking(bookingId: number): Promise<void> {
+    const { error } = await supabase
+      .from('bookings')
+      .update({ checked_in: true })
+      .eq('id', bookingId);
+
+    if (error) throw error;
+  },
+};

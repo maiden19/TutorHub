@@ -1,9 +1,10 @@
 
 import { create } from 'zustand';
 import type { Booking } from '../types/tutoring';
-import { supabase } from '../config/supabase';
-
-type NewBooking = Omit<Booking, 'id' | 'created_at' | 'status'>;
+import {
+  bookingService,
+  type NewBooking,
+} from '../services/bookingService';
 
 type BookingStore = {
   bookings: Booking[];
@@ -22,15 +23,8 @@ export const useBookingStore = create<BookingStore>((set) => ({
     set({ loading: true });
 
     try {
-      const { data, error } = await supabase
-        .from('bookings')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      set({ bookings: (data ?? []) as Booking[] });
+      const bookings = await bookingService.fetchBookings(userId);
+      set({ bookings });
     } catch (error) {
       console.error('Unable to fetch bookings:', error);
       throw error;
@@ -40,45 +34,26 @@ export const useBookingStore = create<BookingStore>((set) => ({
   },
 
   addBooking: async (booking) => {
-    const { data, error } = await supabase
-      .from('bookings')
-      .insert(booking)
-      .select()
-      .single();
-
-    if (error) throw error;
+    const newBooking = await bookingService.addBooking(booking);
 
     set((state) => ({
-      bookings: [data as Booking, ...state.bookings],
+      bookings: [newBooking, ...state.bookings],
     }));
   },
 
   cancelBooking: async (bookingId) => {
-    const { data, error } = await supabase
-      .from('bookings')
-      .update({ status: 'Cancelled' })
-      .eq('id', bookingId)
-      .select()
-      .single();
-
-    if (error) throw error;
+    const updatedBooking =
+      await bookingService.cancelBooking(bookingId);
 
     set((state) => ({
       bookings: state.bookings.map((booking) =>
-        booking.id === bookingId
-          ? (data as Booking)
-          : booking,
+        booking.id === bookingId ? updatedBooking : booking,
       ),
     }));
   },
 
   checkInBooking: async (bookingId) => {
-    const { error } = await supabase
-      .from('bookings')
-      .update({ checked_in: true })
-      .eq('id', bookingId);
-
-    if (error) throw error;
+    await bookingService.checkInBooking(bookingId);
 
     set((state) => ({
       bookings: state.bookings.map((booking) =>
