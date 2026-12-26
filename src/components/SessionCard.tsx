@@ -14,6 +14,7 @@ import { useTheme } from '../context/ThemeContext';
 type SessionCardProps = {
   session: TutorSession;
   booked: boolean;
+  conflict?: boolean;
   onPress: () => void;
 };
 
@@ -31,6 +32,7 @@ function getTextColor(hex: string) {
 export default function SessionCard({
   session,
   booked,
+  conflict = false,
   onPress,
 }: SessionCardProps) {
   const { colors, theme } = useTheme();
@@ -79,28 +81,36 @@ export default function SessionCard({
           </View>
         </View>
 
-        {booked && (
-          <View
-            style={[
-              styles.badge,
-              {
-                backgroundColor:
-                  theme === 'dark' ? '#17452E' : '#DCFCE7',
-              },
-            ]}
-          >
-            <Text
+        <View style={styles.statusContainer}>
+          {booked && (
+            <View
               style={[
-                styles.badgeText,
+                styles.badge,
                 {
-                  color: theme === 'dark' ? '#86EFAC' : '#166534',
+                  backgroundColor:
+                    theme === 'dark' ? '#17452E' : '#DCFCE7',
                 },
               ]}
             >
-              Booked
-            </Text>
-          </View>
-        )}
+              <Text
+                style={[
+                  styles.badgeText,
+                  {
+                    color: theme === 'dark' ? '#86EFAC' : '#166534',
+                  },
+                ]}
+              >
+                Booked
+              </Text>
+            </View>
+          )}
+
+          {conflict && (
+            <View style={styles.conflictBadge}>
+              <Text style={styles.conflictBadgeText}>Conflict</Text>
+            </View>
+          )}
+        </View>
       </View>
 
       <Text style={[styles.tutor, { color: colors.text }]}>
@@ -186,12 +196,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
+  statusContainer: {
+    alignItems: 'flex-end',
+    gap: 5,
+  },
   badge: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 20,
   },
   badgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  conflictBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  conflictBadgeText: {
+    color: '#B91C1C',
     fontSize: 11,
     fontWeight: 'bold',
   },

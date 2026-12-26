@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,8 @@ import type { RootStackParamList } from '../navigation/types';
 import { useBookingStore } from '../store/bookingStore';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { hasConflict } from '../utils/hasConflict';
+import type { TutorSession } from '../types/tutoring';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BookSession'>;
 
@@ -24,6 +26,7 @@ export default function BookSessionScreen({ route, navigation }: Props) {
   const session = sessions.find((item) => item.id === sessionId);
 
   const addBooking = useBookingStore((state) => state.addBooking);
+  const bookings = useBookingStore((state) => state.bookings);
   const { user } = useAuth();
   const { colors } = useTheme();
 
@@ -37,6 +40,24 @@ export default function BookSessionScreen({ route, navigation }: Props) {
   const [topicError, setTopicError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const activeBookedSessions = useMemo(() => {
+    return bookings
+      .filter(
+        (booking) =>
+          booking.status === 'Pending' ||
+          booking.status === 'Confirmed',
+      )
+      .filter((booking) => booking.session_id !== sessionId)
+      .map((booking) =>
+        sessions.find((item) => item.id === booking.session_id),
+      )
+      .filter((item): item is TutorSession => item !== undefined);
+  }, [bookings, sessionId]);
+
+  const conflictingSession = session
+    ? hasConflict(session, activeBookedSessions)
+    : null;
+
   const handleBooking = async () => {
     const cleanStudentId = studentId.trim();
     const cleanTopic = topic.trim();
@@ -47,7 +68,6 @@ export default function BookSessionScreen({ route, navigation }: Props) {
     setStudentIdError(
       validStudentId ? '' : 'A student ID has 10 digits.',
     );
-
     setTopicError(
       validTopic ? '' : 'Describe the topic in at least 5 characters.',
     );
@@ -59,7 +79,7 @@ export default function BookSessionScreen({ route, navigation }: Props) {
       return;
     }
 
-    if (submitting) return;
+    if (!session || submitting) return;
 
     try {
       setSubmitting(true);
@@ -74,7 +94,7 @@ export default function BookSessionScreen({ route, navigation }: Props) {
 
       Alert.alert(
         'Booking Successful',
-        `Your new booking for ${session?.subject ?? 'this session'} has been saved.`,
+        `Your new booking for ${session.subject} has been saved.`,
         [{ text: 'OK', onPress: () => navigation.goBack() }],
       );
     } catch (error: unknown) {
@@ -114,6 +134,25 @@ export default function BookSessionScreen({ route, navigation }: Props) {
       <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
         {session.subject}
       </Text>
+
+      {conflictingSession && (
+        <View style={styles.conflictWarning}>
+          <Text style={styles.conflictTitle}>Schedule Conflict</Text>
+          <Text style={styles.conflictMessage}>
+            You already have an active booking for{' '}
+            <Text style={styles.conflictStrong}>
+              {conflictingSession.subject}
+            </Text>
+            {' '}on {conflictingSession.day} from{' '}
+            {conflictingSession.start_time} to{' '}
+            {conflictingSession.end_time}.
+          </Text>
+          <Text style={styles.conflictMessage}>
+            This session overlaps with your existing booking. Continue only
+            if you still want to book this session.
+          </Text>
+        </View>
+      )}
 
       <Text style={[styles.label, { color: colors.text }]}>
         Student ID
@@ -191,7 +230,7 @@ export default function BookSessionScreen({ route, navigation }: Props) {
         style={[
           styles.button,
           {
-            backgroundColor: colors.primary,
+            backgroundColor: conflictingSession ? '#B45309' : colors.primary,
             opacity: submitting ? 0.6 : 1,
           },
         ]}
@@ -199,7 +238,11 @@ export default function BookSessionScreen({ route, navigation }: Props) {
         disabled={submitting}
       >
         <Text style={styles.buttonText}>
-          {submitting ? 'Saving Booking...' : 'Submit Booking'}
+          {submitting
+            ? 'Saving Booking...'
+            : conflictingSession
+              ? 'Book anyway'
+              : 'Submit Booking'}
         </Text>
       </Pressable>
     </ScrollView>
@@ -223,6 +266,29 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 24,
   },
+  conflictWarning: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+  },
+  conflictTitle: {
+    color: '#92400E',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginBottom: 6,
+  },
+  conflictMessage: {
+    color: '#78350F',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 4,
+  },
+  conflictStrong: {
+    fontWeight: 'bold',
+  },
   label: {
     fontSize: 14,
     fontWeight: 'bold',
@@ -242,7 +308,6 @@ const styles = StyleSheet.create({
     color: '#DC2626',
     fontSize: 13,
     fontWeight: '600',
-    marginTop: 6,
   },
   button: {
     padding: 16,

@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -18,9 +18,10 @@ import { useBookingStore } from '../store/bookingStore';
 import { useFilterStore } from '../store/useFilterStore';
 import { useTheme } from '../context/ThemeContext';
 import { filterSessions } from '../utils/filterSessions';
+import { hasConflict } from '../utils/hasConflict';
 
 import type { RootStackParamList } from '../navigation/types';
-import type { Category } from '../types/tutoring';
+import type { Category, TutorSession } from '../types/tutoring';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -49,6 +50,19 @@ export default function SessionsScreen() {
     search,
     selectedCategory,
   );
+
+  const activeBookedSessions = useMemo(() => {
+    return bookings
+      .filter(
+        (booking) =>
+          booking.status === 'Pending' ||
+          booking.status === 'Confirmed',
+      )
+      .map((booking) =>
+        sessions.find((item) => item.id === booking.session_id),
+      )
+      .filter((item): item is TutorSession => item !== undefined);
+  }, [bookings]);
 
   return (
     <ScrollView
@@ -124,11 +138,19 @@ export default function SessionsScreen() {
               booking.status !== 'Cancelled',
           );
 
+          const conflict = hasConflict(
+            session,
+            activeBookedSessions.filter(
+              (bookedSession) => bookedSession.id !== session.id,
+            ),
+          ) !== null;
+
           return (
             <SessionCard
               key={session.id}
               session={session}
               booked={booked}
+              conflict={conflict}
               onPress={() =>
                 navigation.navigate('SessionDetails', {
                   sessionId: session.id,
@@ -183,7 +205,6 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 20,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   categoryText: {
     fontSize: 12,
