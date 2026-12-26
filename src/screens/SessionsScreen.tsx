@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -38,12 +38,11 @@ export default function SessionsScreen() {
   const { colors } = useTheme();
 
   const bookings = useBookingStore((state) => state.bookings);
-
   const search = useFilterStore((state) => state.search);
-  const selectedCategory = useFilterStore((state) => state.category);
   const setSearch = useFilterStore((state) => state.setSearch);
-  const setCategory = useFilterStore((state) => state.setCategory);
-  const clearFilters = useFilterStore((state) => state.clearFilters);
+
+  const [selectedCategory, setSelectedCategory] =
+    useState<Category | 'All'>('All');
 
   const filteredSessions = filterSessions(
     sessions,
@@ -55,7 +54,7 @@ export default function SessionsScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+      keyboardShouldPersistTaps="always"
     >
       <Text style={[styles.heading, { color: colors.text }]}>
         Find a Tutor
@@ -87,16 +86,17 @@ export default function SessionsScreen() {
           return (
             <Pressable
               key={category}
-              style={[
+              style={({ pressed }) => [
                 styles.categoryButton,
                 {
                   backgroundColor: selected
                     ? colors.primary
                     : colors.card,
                   borderColor: colors.border,
+                  opacity: pressed ? 0.65 : 1,
                 },
               ]}
-              onPress={() => setCategory(category)}
+              onPress={() => setSelectedCategory(category)}
             >
               <Text
                 style={[
@@ -111,17 +111,9 @@ export default function SessionsScreen() {
         })}
       </View>
 
-      <View style={styles.countRow}>
-        <Text style={[styles.count, { color: colors.secondaryText }]}>
-          {filteredSessions.length} sessions available
-        </Text>
-
-        <Pressable onPress={clearFilters}>
-          <Text style={[styles.clearText, { color: colors.primary }]}>
-            Clear filters
-          </Text>
-        </Pressable>
-      </View>
+      <Text style={[styles.count, { color: colors.secondaryText }]}>
+        {filteredSessions.length} sessions available
+      </Text>
 
       {filteredSessions.length > 0 ? (
         filteredSessions.map((session) => {
@@ -197,18 +189,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  countRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
   count: {
     fontSize: 11,
-  },
-  clearText: {
-    fontSize: 12,
-    fontWeight: '600',
+    marginBottom: 10,
   },
   empty: {
     textAlign: 'center',
