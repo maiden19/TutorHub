@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+ï»¿import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,7 @@ import type { RootStackParamList } from '../navigation/types';
 import type { Category, TutorSession } from '../types/tutoring';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type SortOption = 'Default' | 'Subject A-Z' | 'Tutor A-Z' | 'Day of Week';
 
 const categories: (Category | 'All')[] = [
   'All',
@@ -34,6 +35,15 @@ const categories: (Category | 'All')[] = [
   'Languages',
   'Business',
 ];
+
+const sortOptions: SortOption[] = [
+  'Default',
+  'Subject A-Z',
+  'Tutor A-Z',
+  'Day of Week',
+];
+
+const dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function SessionsScreen() {
   const navigation = useNavigation<NavigationProp>();
@@ -55,14 +65,34 @@ export default function SessionsScreen() {
   const [selectedCategory, setSelectedCategory] =
     useState<Category | 'All'>('All');
   const [showFavorites, setShowFavorites] = useState(false);
+  const [sortOption, setSortOption] = useState<SortOption>('Default');
 
   const filteredSessions = useMemo(() => {
     const results = filterSessions(sessions, search, selectedCategory);
 
-    return showFavorites
+    const visibleResults = showFavorites
       ? results.filter((session) => favoriteIds.includes(session.id))
       : results;
-  }, [search, selectedCategory, showFavorites, favoriteIds]);
+
+    return [...visibleResults].sort((a, b) => {
+      switch (sortOption) {
+        case 'Subject A-Z':
+          return a.subject.localeCompare(b.subject);
+
+        case 'Tutor A-Z':
+          return a.tutor.localeCompare(b.tutor);
+
+        case 'Day of Week':
+          return (
+            dayOrder.indexOf(a.day) - dayOrder.indexOf(b.day) ||
+            a.start_time.localeCompare(b.start_time)
+          );
+
+        default:
+          return 0;
+      }
+    });
+  }, [search, selectedCategory, showFavorites, favoriteIds, sortOption]);
 
   const recentlyViewedSessions = useMemo(
     () =>
@@ -215,13 +245,13 @@ export default function SessionsScreen() {
                   style={[styles.recentMeta, { color: colors.secondaryText }]}
                   numberOfLines={1}
                 >
-                  {session.tutor} · {session.category}
+                  {session.tutor} Â· {session.category}
                 </Text>
 
                 <Text
                   style={[styles.recentMeta, { color: colors.secondaryText }]}
                 >
-                  {session.day} · {session.start_time}
+                  {session.day} Â· {session.start_time}
                 </Text>
               </View>
 
@@ -233,9 +263,43 @@ export default function SessionsScreen() {
         </View>
       )}
 
-      <Text style={[styles.count, { color: colors.secondaryText }]}>
-        {filteredSessions.length} sessions available
-      </Text>
+      <View style={styles.sortHeader}>
+        <Text style={[styles.sortTitle, { color: colors.text }]}>
+          Sort Sessions
+        </Text>
+        <Text style={[styles.count, { color: colors.secondaryText }]}>
+          {filteredSessions.length} sessions available
+        </Text>
+      </View>
+
+      <View style={styles.sortOptions}>
+        {sortOptions.map((option) => {
+          const selected = sortOption === option;
+
+          return (
+            <Pressable
+              key={option}
+              onPress={() => setSortOption(option)}
+              style={[
+                styles.sortButton,
+                {
+                  backgroundColor: selected ? colors.primary : colors.card,
+                  borderColor: selected ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.sortText,
+                  { color: selected ? '#FFFFFF' : colors.text },
+                ]}
+              >
+                {option}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       {filteredSessions.length > 0 ? (
         filteredSessions.map((session) => {
@@ -379,9 +443,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginLeft: 8,
   },
+  sortHeader: {
+    marginTop: 5,
+    marginBottom: 8,
+  },
+  sortTitle: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+  sortOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginBottom: 14,
+  },
+  sortButton: {
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  sortText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
   count: {
     fontSize: 11,
-    marginBottom: 10,
   },
   empty: {
     textAlign: 'center',
