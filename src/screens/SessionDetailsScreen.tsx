@@ -1,5 +1,5 @@
-
-import React, { useState } from 'react';
+﻿
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -26,40 +26,6 @@ type Props = NativeStackScreenProps<
 
 const CHECK_IN_RADIUS = 200;
 
-const dayNumbers: Record<string, number> = {
-  Sun: 0,
-  Mon: 1,
-  Tue: 2,
-  Wed: 3,
-  Thu: 4,
-  Fri: 5,
-  Sat: 6,
-};
-
-function getNextSessionDate(day: string, startTime: string) {
-  const targetDay = dayNumbers[day];
-
-  if (targetDay === undefined) {
-    throw new Error('Invalid session day.');
-  }
-
-  const [hours, minutes] = startTime.split(':').map(Number);
-  const now = new Date();
-  const sessionDate = new Date(now);
-
-  let daysUntilSession = (targetDay - now.getDay() + 7) % 7;
-
-  sessionDate.setDate(now.getDate() + daysUntilSession);
-  sessionDate.setHours(hours, minutes, 0, 0);
-
-  if (sessionDate.getTime() <= now.getTime()) {
-    daysUntilSession += 7;
-    sessionDate.setDate(now.getDate() + daysUntilSession);
-  }
-
-  return sessionDate;
-}
-
 export default function SessionDetailsScreen({
   route,
   navigation,
@@ -81,6 +47,8 @@ export default function SessionDetailsScreen({
   const [checkingIn, setCheckingIn] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [settingReminder, setSettingReminder] = useState(false);
+  const [reminderId, setReminderId] = useState<string | null>(null);
+  const [reminderLoaded, setReminderLoaded] = useState(false);
   const [distance, setDistance] = useState<number | null>(null);
 
   const session = sessions.find(
@@ -93,9 +61,56 @@ export default function SessionDetailsScreen({
       item.user_id === user?.id,
   );
 
+  useEffect(() => {
+    let active = true;
+
+    const loadReminder = async () => {
+      try {
+        if (!booking) {
+          if (active) {
+            setReminderId(null);
+            setReminderLoaded(true);
+          }
+          return;
+        }
+
+        const scheduled =
+          await Notifications.getAllScheduledNotificationsAsync();
+
+        const existing = scheduled.find(
+          (item) =>
+            String(item.content.data?.bookingId) ===
+            String(booking.id),
+        );
+
+        if (active) {
+          setReminderId(existing?.identifier ?? null);
+        }
+      } catch (error) {
+        console.error('Unable to load reminder:', error);
+      } finally {
+        if (active) {
+          setReminderLoaded(true);
+        }
+      }
+    };
+
+    setReminderLoaded(false);
+    loadReminder();
+
+    return () => {
+      active = false;
+    };
+  }, [booking?.id]);
+
   if (!session) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.container,
+          { backgroundColor: colors.background },
+        ]}
+      >
         <Text style={[styles.notFound, { color: colors.text }]}>
           Session not found.
         </Text>
@@ -181,8 +196,26 @@ export default function SessionDetailsScreen({
       return;
     }
 
+    if (!reminderLoaded || settingReminder) {
+      return;
+    }
+
     try {
       setSettingReminder(true);
+
+      if (reminderId) {
+        await Notifications.cancelScheduledNotificationAsync(
+          reminderId,
+        );
+
+        setReminderId(null);
+
+        Alert.alert(
+          'Reminder Cancelled',
+          `Your ${session.subject} reminder has been cancelled.`,
+        );
+        return;
+      }
 
       const permission =
         await Notifications.requestPermissionsAsync();
@@ -195,45 +228,34 @@ export default function SessionDetailsScreen({
         return;
       }
 
-      const sessionDate = getNextSessionDate(
-        session.day,
-        session.start_time,
-      );
+      const identifier =
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'TutorHub Session Reminder',
+            body: `Your ${session.subject} session with ${session.tutor} is coming up at ${session.room}.`,
+            sound: true,
+            data: {
+              bookingId: booking.id,
+            },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: 5,
+          },
+        });
 
-      const reminderDate = new Date(
-        sessionDate.getTime() - 30 * 60 * 1000,
-      );
-
-      if (reminderDate.getTime() <= Date.now()) {
-        Alert.alert(
-          'Reminder Unavailable',
-          'The 30-minute reminder time for the upcoming session has already passed. You can set a reminder for the next scheduled session.',
-        );
-        return;
-      }
-
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: 'TutorHub Session Reminder',
-          body: `Your ${session.subject} session with ${session.tutor} starts in 30 minutes at ${session.room}.`,
-          sound: true,
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminderDate,
-        },
-      });
+      setReminderId(identifier);
 
       Alert.alert(
         'Reminder Set',
-        `You will receive a notification 30 minutes before your ${session.subject} session.`,
+        `You will receive a test notification for your ${session.subject} session in 5 seconds.`,
       );
     } catch (error) {
       console.error('Reminder error:', error);
 
       Alert.alert(
         'Reminder Failed',
-        'Unable to schedule your reminder. Please try again.',
+        'Unable to update your reminder. Please try again.',
       );
     } finally {
       setSettingReminder(false);
@@ -260,6 +282,13 @@ export default function SessionDetailsScreen({
 
               await cancelBooking(booking.id);
 
+              if (reminderId) {
+                await Notifications.cancelScheduledNotificationAsync(
+                  reminderId,
+                );
+                setReminderId(null);
+              }
+
               Alert.alert(
                 'Booking Cancelled',
                 'Your tutoring session booking has been cancelled.',
@@ -282,7 +311,10 @@ export default function SessionDetailsScreen({
 
   return (
     <ScrollView
-      style={[styles.container, { backgroundColor: colors.background }]}
+      style={[
+        styles.container,
+        { backgroundColor: colors.background },
+      ]}
       contentContainerStyle={styles.content}
     >
       <View
@@ -408,7 +440,12 @@ export default function SessionDetailsScreen({
             </Text>
 
             {distance !== null && (
-              <Text style={[styles.distanceText, { color: colors.secondaryText }]}>
+              <Text
+                style={[
+                  styles.distanceText,
+                  { color: colors.secondaryText },
+                ]}
+              >
                 Your last measured distance: {Math.round(distance)} meters
               </Text>
             )}
@@ -440,13 +477,20 @@ export default function SessionDetailsScreen({
                 backgroundColor: colors.card,
                 borderColor: colors.primary,
               },
-              settingReminder && styles.disabledButton,
+              (settingReminder || !reminderLoaded) &&
+                styles.disabledButton,
             ]}
-            disabled={settingReminder}
+            disabled={settingReminder || !reminderLoaded}
             onPress={handleReminder}
           >
             <Text style={[styles.reminderText, { color: colors.primary }]}>
-              {settingReminder ? 'Setting Reminder...' : 'Remind Me'}
+              {!reminderLoaded
+                ? 'Checking Reminder...'
+                : settingReminder
+                  ? 'Updating Reminder...'
+                  : reminderId
+                    ? 'Cancel Reminder'
+                    : 'Remind Me'}
             </Text>
           </Pressable>
 

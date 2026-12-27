@@ -38,6 +38,7 @@ export type Booking = {
   topic: string;
   checked_in: boolean;
   status: BookingStatus;
+  hidden_at?: string | null;
   created_at: string;
 };
 

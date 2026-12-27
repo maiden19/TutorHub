@@ -24,6 +24,7 @@ import type { BookingStatus } from '../types/tutoring';
 
 type TabNavigation = BottomTabNavigationProp<TabParamList>;
 type StackNavigation = NativeStackNavigationProp<RootStackParamList>;
+type BookingFilter = 'All' | 'Pending' | 'Confirmed' | 'Completed';
 
 const statusColors: Record<
   BookingStatus,
@@ -66,12 +67,17 @@ export default function BookingsScreen() {
   const loading = useBookingStore((state) => state.loading);
   const fetchBookings = useBookingStore((state) => state.fetchBookings);
   const cancelBooking = useBookingStore((state) => state.cancelBooking);
+  const hideBooking = useBookingStore((state) => state.hideBooking);
 
   const feedback = useFeedbackStore((state) => state.feedback);
   const fetchFeedback = useFeedbackStore((state) => state.fetchFeedback);
   const addFeedback = useFeedbackStore((state) => state.addFeedback);
 
   const [cancelling, setCancelling] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [activeFilter, setActiveFilter] = useState<BookingFilter>('All');
   const [submittingFeedbackId, setSubmittingFeedbackId] =
     useState<number | null>(null);
 
@@ -83,9 +89,7 @@ export default function BookingsScreen() {
     fetchBookings(user.id).catch((error) => {
       Alert.alert(
         'Unable to Load Bookings',
-        error instanceof Error
-          ? error.message
-          : 'Please check your internet connection and try again.',
+        error instanceof Error ? error.message : 'Please try again.',
       );
     });
 
@@ -99,11 +103,12 @@ export default function BookingsScreen() {
 
   const myBookings = bookings
     .flatMap((booking) => {
-      if (booking.user_id !== user?.id) return [];
+      if (booking.user_id !== user?.id || booking.hidden_at) {
+        return [];
+      }
 
       if (
-        booking.status !== 'Pending' &&
-        booking.status !== 'Completed'
+        !['Pending', 'Confirmed', 'Completed'].includes(booking.status)
       ) {
         return [];
       }
@@ -127,6 +132,74 @@ export default function BookingsScreen() {
       return order[a.booking.status] - order[b.booking.status];
     });
 
+  const filteredBookings = myBookings.filter(({ booking }) => {
+    if (activeFilter === 'All') return true;
+    return booking.status === activeFilter;
+  });
+
+  const toggleSelection = (bookingId: number) => {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+
+      if (next.has(bookingId)) {
+        next.delete(bookingId);
+      } else {
+        next.add(bookingId);
+      }
+
+      return next;
+    });
+  };
+
+  const handleFilterChange = (filter: BookingFilter) => {
+    setActiveFilter(filter);
+    setSelectedIds(new Set());
+  };
+
+  const handleDeleteSelected = () => {
+    if (selectedIds.size === 0 || deleting) return;
+
+    Alert.alert(
+      'Delete Selected Bookings',
+      `Hide ${selectedIds.size} selected booking(s) from your app? Their database records will be preserved.`,
+      [
+        { text: 'Keep Bookings', style: 'cancel' },
+        {
+          text: 'Delete Selected',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+
+            try {
+              const idsToDelete = Array.from(selectedIds);
+
+              for (const id of idsToDelete) {
+                await hideBooking(id);
+              }
+
+              setSelectedIds(new Set());
+              setSelectionMode(false);
+
+              Alert.alert(
+                'Bookings Deleted',
+                'Selected bookings are now hidden from your app. Their records remain in Supabase.',
+              );
+            } catch (error) {
+              Alert.alert(
+                'Delete Failed',
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to hide some bookings. Please try again.',
+              );
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const handleCancel = (bookingId: number) => {
     Alert.alert(
       'Cancel Booking',
@@ -144,9 +217,7 @@ export default function BookingsScreen() {
             } catch (error) {
               Alert.alert(
                 'Cancellation Failed',
-                error instanceof Error
-                  ? error.message
-                  : 'Unable to cancel your booking.',
+                error instanceof Error ? error.message : 'Please try again.',
               );
             } finally {
               setCancelling(false);
@@ -181,9 +252,7 @@ export default function BookingsScreen() {
     } catch (error) {
       Alert.alert(
         'Submission Failed',
-        error instanceof Error
-          ? error.message
-          : 'Unable to submit your feedback. Please try again.',
+        error instanceof Error ? error.message : 'Please try again.',
       );
       throw error;
     } finally {
@@ -193,10 +262,7 @@ export default function BookingsScreen() {
 
   const handleBookAgain = (sessionId: number) => {
     if (!stackNavigation) {
-      Alert.alert(
-        'Navigation Error',
-        'Unable to open the booking form. Please try again.',
-      );
+      Alert.alert('Navigation Error', 'Unable to open the booking form.');
       return;
     }
 
@@ -214,12 +280,7 @@ export default function BookingsScreen() {
 
   if (loading) {
     return (
-      <View
-        style={[
-          styles.loadingContainer,
-          { backgroundColor: colors.background },
-        ]}
-      >
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
           Loading your bookings...
@@ -233,40 +294,110 @@ export default function BookingsScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
     >
-      <Text style={[styles.title, { color: colors.text }]}>
-        My Bookings
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { color: colors.text }]}>
+          My Bookings
+        </Text>
+
+        <Pressable
+          onPress={() => {
+            setSelectionMode((value) => !value);
+            setSelectedIds(new Set());
+          }}
+          style={[
+            styles.selectModeButton,
+            { backgroundColor: colors.primary, borderColor: colors.primary },
+          ]}
+        >
+          <Text style={styles.selectModeText}>
+            {selectionMode ? 'Cancel' : 'Select'}
+          </Text>
+        </Pressable>
+      </View>
 
       <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
         View and manage your tutoring sessions.
       </Text>
 
       <Text style={[styles.count, { color: colors.secondaryText }]}>
-        {myBookings.length} booked session(s)
+        {filteredBookings.length} booked session(s)
       </Text>
 
-      {myBookings.length === 0 ? (
+      <View style={styles.filterRow}>
+        {(['All', 'Pending', 'Confirmed', 'Completed'] as BookingFilter[]).map(
+          (filter) => {
+            const isActive = activeFilter === filter;
+
+            return (
+              <Pressable
+                key={filter}
+                onPress={() => handleFilterChange(filter)}
+                style={[
+                  styles.filterButton,
+                  {
+                    backgroundColor: isActive ? colors.primary : colors.card,
+                    borderColor: isActive ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    { color: isActive ? '#FFFFFF' : colors.text },
+                  ]}
+                >
+                  {filter}
+                </Text>
+              </Pressable>
+            );
+          },
+        )}
+      </View>
+
+      {selectionMode && (
+        <View style={styles.selectionHeader}>
+          <Text style={[styles.selectionInfo, { color: colors.secondaryText }]}>
+            {selectedIds.size > 0
+              ? `${selectedIds.size} booking(s) selected`
+              : 'Select bookings to delete'}
+          </Text>
+
+          <Pressable
+            disabled={selectedIds.size === 0 || deleting}
+            onPress={handleDeleteSelected}
+            style={[
+              styles.deleteButton,
+              { opacity: selectedIds.size === 0 || deleting ? 0.45 : 1 },
+            ]}
+          >
+            <Text style={styles.deleteButtonText}>
+              {deleting ? 'Deleting...' : 'Delete Selected'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {filteredBookings.length === 0 ? (
         <View
           style={[
             styles.emptyCard,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-            },
+            { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
           <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            No bookings yet
+            No bookings found
           </Text>
-
           <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-            Your booked tutoring sessions will appear here.
+            {activeFilter === 'All'
+              ? 'Your booked tutoring sessions will appear here.'
+              : `You have no ${activeFilter.toLowerCase()} bookings.`}
           </Text>
         </View>
       ) : (
-        myBookings.map(({ booking, session }) => {
+        filteredBookings.map(({ booking, session }) => {
           const status = booking.status ?? 'Pending';
           const badge = statusColors[status];
+          const isSelected = selectedIds.has(booking.id);
 
           const existingFeedback = feedback.find(
             (item) => item.booking_id === booking.id,
@@ -279,13 +410,52 @@ export default function BookingsScreen() {
                 styles.card,
                 {
                   backgroundColor: colors.card,
-                  borderColor: colors.border,
+                  borderColor: isSelected ? colors.primary : colors.border,
+                  borderWidth: isSelected ? 2 : 1,
                 },
               ]}
             >
+              {selectionMode && (
+                <View style={styles.selectionRow}>
+                  <Pressable
+                    onPress={() => toggleSelection(booking.id)}
+                    style={styles.checkboxArea}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isSelected }}
+                  >
+                    <View
+                      style={[
+                        styles.checkbox,
+                        {
+                          backgroundColor: isSelected
+                            ? colors.primary
+                            : 'transparent',
+                          borderColor: isSelected
+                            ? colors.primary
+                            : colors.secondaryText,
+                        },
+                      ]}
+                    >
+                      {isSelected && (
+                        <Text style={styles.checkmark}>✓</Text>
+                      )}
+                    </View>
+
+                    <Text style={[styles.selectLabel, { color: colors.secondaryText }]}>
+                      Select
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
               <Pressable onPress={() => handleViewDetails(session.id)}>
                 <View style={styles.cardHeader}>
-                  <View style={[styles.avatar, { backgroundColor: session.color || '#64748B' }]}>
+                  <View
+                    style={[
+                      styles.avatar,
+                      { backgroundColor: session.color || '#64748B' },
+                    ]}
+                  >
                     <Text style={styles.avatarText}>
                       {session.subject.charAt(0)}
                     </Text>
@@ -295,13 +465,7 @@ export default function BookingsScreen() {
                     <Text style={[styles.subject, { color: colors.text }]}>
                       {session.subject}
                     </Text>
-
-                    <Text
-                      style={[
-                        styles.category,
-                        { color: colors.secondaryText },
-                      ]}
-                    >
+                    <Text style={[styles.category, { color: colors.secondaryText }]}>
                       {session.category}
                     </Text>
                   </View>
@@ -309,19 +473,13 @@ export default function BookingsScreen() {
                   <View
                     style={[
                       styles.status,
-                      {
-                        backgroundColor: isDark ? badge.dark : badge.light,
-                      },
+                      { backgroundColor: isDark ? badge.dark : badge.light },
                     ]}
                   >
                     <Text
                       style={[
                         styles.statusText,
-                        {
-                          color: isDark
-                            ? badge.textDark
-                            : badge.textLight,
-                        },
+                        { color: isDark ? badge.textDark : badge.textLight },
                       ]}
                     >
                       {status}
@@ -332,50 +490,30 @@ export default function BookingsScreen() {
                 <Text style={[styles.detail, { color: colors.text }]}>
                   Tutor: {session.tutor}
                 </Text>
-
                 <Text style={[styles.detail, { color: colors.text }]}>
                   {session.day} · {session.start_time} - {session.end_time}
                 </Text>
-
-                <Text
-                  style={[styles.detail, { color: colors.secondaryText }]}
-                >
+                <Text style={[styles.detail, { color: colors.secondaryText }]}>
                   {session.room}
                 </Text>
 
-                <View
-                  style={[
-                    styles.topicBox,
-                    { backgroundColor: colors.background },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.topicLabel,
-                      { color: colors.secondaryText },
-                    ]}
-                  >
+                <View style={[styles.topicBox, { backgroundColor: colors.background }]}>
+                  <Text style={[styles.topicLabel, { color: colors.secondaryText }]}>
                     Topic to discuss
                   </Text>
-
                   <Text style={[styles.topic, { color: colors.text }]}>
                     {booking.topic}
                   </Text>
                 </View>
 
-                <Text
-                  style={[styles.viewDetails, { color: colors.primary }]}
-                >
+                <Text style={[styles.viewDetails, { color: colors.primary }]}>
                   View Session Details →
                 </Text>
               </Pressable>
 
               {status === 'Pending' && (
                 <Pressable
-                  style={[
-                    styles.cancelButton,
-                    { opacity: cancelling ? 0.5 : 1 },
-                  ]}
+                  style={[styles.cancelButton, { opacity: cancelling ? 0.5 : 1 }]}
                   disabled={cancelling}
                   onPress={() => handleCancel(booking.id)}
                 >
@@ -395,10 +533,7 @@ export default function BookingsScreen() {
                   />
 
                   <Pressable
-                    style={[
-                      styles.bookAgainButton,
-                      { backgroundColor: colors.primary },
-                    ]}
+                    style={[styles.bookAgainButton, { backgroundColor: colors.primary }]}
                     onPress={() => handleBookAgain(session.id)}
                   >
                     <Text style={styles.bookAgainText}>Book Again</Text>
@@ -430,18 +565,76 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 12,
   },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
   title: {
     fontSize: 25,
+    fontWeight: 'bold',
+  },
+  selectModeButton: {
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+  },
+  selectModeText: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: 'bold',
   },
   subtitle: {
     fontSize: 13,
     marginTop: 5,
-    marginBottom: 18,
+    marginBottom: 12,
   },
   count: {
     fontSize: 12,
     marginBottom: 12,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginBottom: 15,
+  },
+  filterButton: {
+    flexGrow: 1,
+    flexBasis: '20%',
+    paddingVertical: 10,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  filterText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  selectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 8,
+  },
+  selectionInfo: {
+    fontSize: 12,
+    flex: 1,
+  },
+  deleteButton: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  deleteButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   emptyCard: {
     borderWidth: 1,
@@ -463,8 +656,34 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     padding: 16,
     marginBottom: 14,
-    borderWidth: 1,
     elevation: 2,
+  },
+  selectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: 12,
+  },
+  checkboxArea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+  },
+  checkbox: {
+    width: 21,
+    height: 21,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkmark: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  selectLabel: {
+    fontSize: 12,
+    marginLeft: 7,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -475,7 +694,6 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#2563EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -552,5 +770,3 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 });
-
-

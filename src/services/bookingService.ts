@@ -45,6 +45,15 @@ export const bookingService = {
     return data as Booking;
   },
 
+  async hideBooking(bookingId: number): Promise<void> {
+    const { error } = await supabase
+      .from('bookings')
+      .update({ hidden_at: new Date().toISOString() })
+      .eq('id', bookingId);
+
+    if (error) throw error;
+  },
+
   async checkInBooking(bookingId: number): Promise<void> {
     const { error } = await supabase
       .from('bookings')

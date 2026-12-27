@@ -13,6 +13,7 @@ type BookingStore = {
   addBooking: (booking: NewBooking) => Promise<void>;
   cancelBooking: (bookingId: number) => Promise<void>;
   checkInBooking: (bookingId: number) => Promise<void>;
+  hideBooking: (bookingId: number) => Promise<void>;
 };
 
 export const useBookingStore = create<BookingStore>((set) => ({
@@ -59,6 +60,16 @@ export const useBookingStore = create<BookingStore>((set) => ({
         booking.id === bookingId
           ? { ...booking, checked_in: true }
           : booking,
+      ),
+    }));
+  },
+
+  hideBooking: async (bookingId) => {
+    await bookingService.hideBooking(bookingId);
+
+    set((state) => ({
+      bookings: state.bookings.filter(
+        (booking) => booking.id !== bookingId,
       ),
     }));
   },
