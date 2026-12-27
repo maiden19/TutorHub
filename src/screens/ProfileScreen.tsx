@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -20,6 +19,8 @@ import { useBookingStore } from '../store/bookingStore';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
+const DEFAULT_BORDER = '#F5A9C8';
+
 const avatars = [
   { id: 'person', icon: 'person-outline' as const },
   { id: 'happy', icon: 'happy-outline' as const },
@@ -30,7 +31,7 @@ const avatars = [
 ];
 
 const borderColors = [
-  '#F5A9C8',
+  DEFAULT_BORDER,
   '#A99BEA',
   '#8CCDBB',
   '#F2C47C',
@@ -42,7 +43,7 @@ export default function ProfileScreen() {
 
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const [selectedAvatar, setSelectedAvatar] = useState('person');
-  const [selectedBorder, setSelectedBorder] = useState('#F5A9C8');
+  const [selectedBorder, setSelectedBorder] = useState(DEFAULT_BORDER);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const bookings = useBookingStore((state) => state.bookings);
@@ -147,6 +148,10 @@ export default function ProfileScreen() {
     } catch (error) {
       Alert.alert('Error', 'Unable to save your border color.');
     }
+  };
+
+  const resetBorder = async () => {
+    await chooseBorder(DEFAULT_BORDER);
   };
 
   const choosePhoto = async () => {
@@ -361,6 +366,26 @@ export default function ProfileScreen() {
               </Pressable>
             ))}
           </View>
+
+          <Pressable
+            onPress={resetBorder}
+            style={[
+              styles.resetBorderButton,
+              {
+                borderColor: colors.border,
+                backgroundColor: colors.background,
+              },
+            ]}
+          >
+            <Ionicons
+              name="refresh-outline"
+              size={16}
+              color={colors.primary}
+            />
+            <Text style={[styles.resetBorderText, { color: colors.primary }]}>
+              Reset to Default
+            </Text>
+          </Pressable>
         </View>
 
         <View style={styles.photoButtons}>
@@ -563,6 +588,22 @@ const styles = StyleSheet.create({
   },
   selectedColor: {
     borderWidth: 3,
+  },
+  resetBorderButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingVertical: 9,
+    paddingHorizontal: 13,
+    marginTop: 8,
+  },
+  resetBorderText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   photoButtons: {
     flexDirection: 'row',
