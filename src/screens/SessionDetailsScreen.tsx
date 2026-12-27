@@ -1,4 +1,3 @@
-﻿
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -15,6 +14,7 @@ import * as Notifications from 'expo-notifications';
 import { sessions } from '../data/sessions';
 import { distanceM } from '../utils/distance';
 import { useBookingStore } from '../store/bookingStore';
+import { useRecentlyViewedStore } from '../store/recentlyViewedStore';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -43,6 +43,9 @@ export default function SessionDetailsScreen({
   const cancelBooking = useBookingStore(
     (state) => state.cancelBooking,
   );
+  const addRecentlyViewed = useRecentlyViewedStore(
+    (state) => state.addRecentlyViewed,
+  );
 
   const [checkingIn, setCheckingIn] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -60,6 +63,12 @@ export default function SessionDetailsScreen({
       item.session_id === sessionId &&
       item.user_id === user?.id,
   );
+
+  useEffect(() => {
+    if (session) {
+      addRecentlyViewed(session.id);
+    }
+  }, [session?.id, addRecentlyViewed]);
 
   useEffect(() => {
     let active = true;
@@ -632,8 +641,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   reminderText: {
-    fontWeight: 'bold',
     fontSize: 14,
+    fontWeight: '600',
   },
   cancelButton: {
     borderWidth: 1,

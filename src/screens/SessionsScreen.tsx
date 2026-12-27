@@ -15,6 +15,7 @@ import { sessions } from '../data/sessions';
 import SessionCard from '../components/SessionCard';
 import { useBookingStore } from '../store/bookingStore';
 import { useFavoriteStore } from '../store/favoriteStore';
+import { useRecentlyViewedStore } from '../store/recentlyViewedStore';
 import { useFilterStore } from '../store/useFilterStore';
 import { useTheme } from '../context/ThemeContext';
 import { filterSessions } from '../utils/filterSessions';
@@ -41,6 +42,13 @@ export default function SessionsScreen() {
   const bookings = useBookingStore((state) => state.bookings);
   const favoriteIds = useFavoriteStore((state) => state.favoriteIds);
   const toggleFavorite = useFavoriteStore((state) => state.toggleFavorite);
+  const recentlyViewedIds = useRecentlyViewedStore(
+    (state) => state.recentlyViewedIds,
+  );
+  const clearRecentlyViewed = useRecentlyViewedStore(
+    (state) => state.clearRecentlyViewed,
+  );
+
   const search = useFilterStore((state) => state.search);
   const setSearch = useFilterStore((state) => state.setSearch);
 
@@ -55,6 +63,14 @@ export default function SessionsScreen() {
       ? results.filter((session) => favoriteIds.includes(session.id))
       : results;
   }, [search, selectedCategory, showFavorites, favoriteIds]);
+
+  const recentlyViewedSessions = useMemo(
+    () =>
+      recentlyViewedIds
+        .map((id) => sessions.find((session) => session.id === id))
+        .filter((session): session is TutorSession => session !== undefined),
+    [recentlyViewedIds],
+  );
 
   const activeBookedSessions = useMemo(() => {
     return bookings
@@ -145,9 +161,77 @@ export default function SessionsScreen() {
             fontSize: 13,
           }}
         >
-          â™¥ Favorites ({favoriteIds.length})
+          Favorites ({favoriteIds.length})
         </Text>
       </Pressable>
+
+      {!showFavorites && recentlyViewedSessions.length > 0 && (
+        <View style={styles.recentSection}>
+          <View style={styles.recentHeader}>
+            <Text style={[styles.recentTitle, { color: colors.text }]}>
+              Recently Viewed
+            </Text>
+
+            <Pressable onPress={clearRecentlyViewed}>
+              <Text style={[styles.recentClear, { color: colors.primary }]}>
+                Clear
+              </Text>
+            </Pressable>
+          </View>
+
+          {recentlyViewedSessions.map((session) => (
+            <Pressable
+              key={session.id}
+              onPress={() =>
+                navigation.navigate('SessionDetails', {
+                  sessionId: session.id,
+                })
+              }
+              style={({ pressed }) => [
+                styles.recentCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.recentColor,
+                  { backgroundColor: session.color },
+                ]}
+              />
+
+              <View style={styles.recentDetails}>
+                <Text
+                  style={[styles.recentSubject, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  {session.subject}
+                </Text>
+
+                <Text
+                  style={[styles.recentMeta, { color: colors.secondaryText }]}
+                  numberOfLines={1}
+                >
+                  {session.tutor} · {session.category}
+                </Text>
+
+                <Text
+                  style={[styles.recentMeta, { color: colors.secondaryText }]}
+                >
+                  {session.day} · {session.start_time}
+                </Text>
+              </View>
+
+              <Text style={[styles.viewText, { color: colors.primary }]}>
+                View
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       <Text style={[styles.count, { color: colors.secondaryText }]}>
         {filteredSessions.length} sessions available
@@ -162,12 +246,13 @@ export default function SessionsScreen() {
               booking.status !== 'Cancelled',
           );
 
-          const conflict = hasConflict(
-            session,
-            activeBookedSessions.filter(
-              (bookedSession) => bookedSession.id !== session.id,
-            ),
-          ) !== null;
+          const conflict =
+            hasConflict(
+              session,
+              activeBookedSessions.filter(
+                (bookedSession) => bookedSession.id !== session.id,
+              ),
+            ) !== null;
 
           return (
             <SessionCard
@@ -245,6 +330,54 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     marginBottom: 12,
+  },
+  recentSection: {
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  recentTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
+  recentClear: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  recentCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+  },
+  recentColor: {
+    width: 5,
+    height: 42,
+    borderRadius: 5,
+    marginRight: 12,
+  },
+  recentDetails: {
+    flex: 1,
+  },
+  recentSubject: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  recentMeta: {
+    fontSize: 11,
+    marginTop: 3,
+  },
+  viewText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 8,
   },
   count: {
     fontSize: 11,
