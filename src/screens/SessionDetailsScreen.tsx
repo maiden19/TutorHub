@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   Alert,
+  Share,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
@@ -53,6 +54,7 @@ export default function SessionDetailsScreen({
   const [reminderId, setReminderId] = useState<string | null>(null);
   const [reminderLoaded, setReminderLoaded] = useState(false);
   const [distance, setDistance] = useState<number | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   const session = sessions.find(
     (item) => item.id === sessionId,
@@ -126,6 +128,41 @@ export default function SessionDetailsScreen({
       </View>
     );
   }
+
+  const handleShare = async () => {
+    if (sharing) return;
+
+    try {
+      setSharing(true);
+
+      const message = [
+        'Check out this TutorHub session!',
+        '',
+        `Subject: ${session.subject}`,
+        `Tutor: ${session.tutor}`,
+        `Category: ${session.category}`,
+        `Schedule: ${session.day}, ${session.start_time} - ${session.end_time}`,
+        `Room: ${session.room}`,
+        '',
+        session.description,
+        '',
+        'Shared from TutorHub.',
+      ].join('\n');
+
+      await Share.share({
+        title: `TutorHub - ${session.subject}`,
+        message,
+      });
+    } catch (error) {
+      console.error('Share session error:', error);
+      Alert.alert(
+        'Sharing Failed',
+        'Unable to share this session. Please try again.',
+      );
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const handleCheckIn = async () => {
     if (!booking) {
@@ -345,6 +382,23 @@ export default function SessionDetailsScreen({
         Tutor: {session.tutor}
       </Text>
 
+      <Pressable
+        style={[
+          styles.shareButton,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.primary,
+          },
+          sharing && styles.disabledButton,
+        ]}
+        disabled={sharing}
+        onPress={handleShare}
+      >
+        <Text style={[styles.shareText, { color: colors.primary }]}>
+          {sharing ? 'Opening Share...' : 'Share Session'}
+        </Text>
+      </Pressable>
+
       {booking && (
         <View
           style={[
@@ -561,6 +615,17 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 10,
   },
+  shareButton: {
+    borderWidth: 1,
+    padding: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  shareText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
   bookedBanner: {
     borderWidth: 1,
     borderRadius: 12,
@@ -658,3 +723,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 });
+
