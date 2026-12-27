@@ -97,17 +97,35 @@ export default function BookingsScreen() {
     });
   }, [user?.id, fetchBookings, fetchFeedback]);
 
-  const myBookings = bookings.flatMap((booking) => {
-    if (booking.user_id !== user?.id) return [];
+  const myBookings = bookings
+    .flatMap((booking) => {
+      if (booking.user_id !== user?.id) return [];
 
-    const session = sessions.find(
-      (item) => item.id === booking.session_id,
-    );
+      if (
+        booking.status !== 'Pending' &&
+        booking.status !== 'Completed'
+      ) {
+        return [];
+      }
 
-    if (!session) return [];
+      const session = sessions.find(
+        (item) => item.id === booking.session_id,
+      );
 
-    return [{ booking, session }];
-  });
+      if (!session) return [];
+
+      return [{ booking, session }];
+    })
+    .sort((a, b) => {
+      const order: Record<BookingStatus, number> = {
+        Pending: 0,
+        Confirmed: 1,
+        Completed: 2,
+        Cancelled: 3,
+      };
+
+      return order[a.booking.status] - order[b.booking.status];
+    });
 
   const handleCancel = (bookingId: number) => {
     Alert.alert(
@@ -265,9 +283,7 @@ export default function BookingsScreen() {
                 },
               ]}
             >
-              <Pressable
-                onPress={() => handleViewDetails(session.id)}
-              >
+              <Pressable onPress={() => handleViewDetails(session.id)}>
                 <View style={styles.cardHeader}>
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>
@@ -354,7 +370,7 @@ export default function BookingsScreen() {
                 </Text>
               </Pressable>
 
-              {status !== 'Cancelled' && status !== 'Completed' && (
+              {status === 'Pending' && (
                 <Pressable
                   style={[
                     styles.cancelButton,
@@ -385,9 +401,7 @@ export default function BookingsScreen() {
                     ]}
                     onPress={() => handleBookAgain(session.id)}
                   >
-                    <Text style={styles.bookAgainText}>
-                      Book Again
-                    </Text>
+                    <Text style={styles.bookAgainText}>Book Again</Text>
                   </Pressable>
                 </>
               )}

@@ -42,12 +42,11 @@ export const useBookingStore = create<BookingStore>((set) => ({
   },
 
   cancelBooking: async (bookingId) => {
-    const updatedBooking =
-      await bookingService.cancelBooking(bookingId);
+    await bookingService.cancelBooking(bookingId);
 
     set((state) => ({
-      bookings: state.bookings.map((booking) =>
-        booking.id === bookingId ? updatedBooking : booking,
+      bookings: state.bookings.filter(
+        (booking) => booking.id !== bookingId,
       ),
     }));
   },
