@@ -285,7 +285,7 @@ export default function BookingsScreen() {
             >
               <Pressable onPress={() => handleViewDetails(session.id)}>
                 <View style={styles.cardHeader}>
-                  <View style={styles.avatar}>
+                  <View style={[styles.avatar, { backgroundColor: session.color || '#64748B' }]}>
                     <Text style={styles.avatarText}>
                       {session.subject.charAt(0)}
                     </Text>
@@ -552,3 +552,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 });
+
+
