@@ -1,4 +1,3 @@
-
 import type { Booking } from '../types/tutoring';
 import { supabase } from '../config/supabase';
 
@@ -22,9 +21,11 @@ export const bookingService = {
 
   async addBooking(booking: NewBooking): Promise<Booking> {
     const { data, error } = await supabase
-      .from('bookings')
-      .insert(booking)
-      .select()
+      .rpc('create_session_booking', {
+        p_session_id: booking.session_id,
+        p_student_id: booking.student_id,
+        p_topic: booking.topic,
+      })
       .single();
 
     if (error) throw error;
