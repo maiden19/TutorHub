@@ -1,4 +1,3 @@
-
 import React, { useMemo, useState } from 'react';
 import {
   View,
@@ -15,6 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { sessions } from '../data/sessions';
 import SessionCard from '../components/SessionCard';
 import { useBookingStore } from '../store/bookingStore';
+import { useFavoriteStore } from '../store/favoriteStore';
 import { useFilterStore } from '../store/useFilterStore';
 import { useTheme } from '../context/ThemeContext';
 import { filterSessions } from '../utils/filterSessions';
@@ -39,17 +39,22 @@ export default function SessionsScreen() {
   const { colors } = useTheme();
 
   const bookings = useBookingStore((state) => state.bookings);
+  const favoriteIds = useFavoriteStore((state) => state.favoriteIds);
+  const toggleFavorite = useFavoriteStore((state) => state.toggleFavorite);
   const search = useFilterStore((state) => state.search);
   const setSearch = useFilterStore((state) => state.setSearch);
 
   const [selectedCategory, setSelectedCategory] =
     useState<Category | 'All'>('All');
+  const [showFavorites, setShowFavorites] = useState(false);
 
-  const filteredSessions = filterSessions(
-    sessions,
-    search,
-    selectedCategory,
-  );
+  const filteredSessions = useMemo(() => {
+    const results = filterSessions(sessions, search, selectedCategory);
+
+    return showFavorites
+      ? results.filter((session) => favoriteIds.includes(session.id))
+      : results;
+  }, [search, selectedCategory, showFavorites, favoriteIds]);
 
   const activeBookedSessions = useMemo(() => {
     return bookings
@@ -103,9 +108,7 @@ export default function SessionsScreen() {
               style={({ pressed }) => [
                 styles.categoryButton,
                 {
-                  backgroundColor: selected
-                    ? colors.primary
-                    : colors.card,
+                  backgroundColor: selected ? colors.primary : colors.card,
                   borderColor: colors.border,
                   opacity: pressed ? 0.65 : 1,
                 },
@@ -124,6 +127,27 @@ export default function SessionsScreen() {
           );
         })}
       </View>
+
+      <Pressable
+        style={[
+          styles.favoriteFilter,
+          {
+            backgroundColor: showFavorites ? colors.primary : colors.card,
+            borderColor: colors.border,
+          },
+        ]}
+        onPress={() => setShowFavorites((current) => !current)}
+      >
+        <Text
+          style={{
+            color: showFavorites ? '#FFFFFF' : colors.text,
+            fontWeight: '600',
+            fontSize: 13,
+          }}
+        >
+          ♥ Favorites ({favoriteIds.length})
+        </Text>
+      </Pressable>
 
       <Text style={[styles.count, { color: colors.secondaryText }]}>
         {filteredSessions.length} sessions available
@@ -151,6 +175,8 @@ export default function SessionsScreen() {
               session={session}
               booked={booked}
               conflict={conflict}
+              isFavorite={favoriteIds.includes(session.id)}
+              onToggleFavorite={() => toggleFavorite(session.id)}
               onPress={() =>
                 navigation.navigate('SessionDetails', {
                   sessionId: session.id,
@@ -161,7 +187,9 @@ export default function SessionsScreen() {
         })
       ) : (
         <Text style={[styles.empty, { color: colors.secondaryText }]}>
-          No sessions match your search.
+          {showFavorites
+            ? 'No favorite tutors yet. Tap the heart on a session to save it.'
+            : 'No sessions match your search.'}
         </Text>
       )}
     </ScrollView>
@@ -210,6 +238,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  favoriteFilter: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    marginBottom: 12,
+  },
   count: {
     fontSize: 11,
     marginBottom: 10,
@@ -217,5 +253,6 @@ const styles = StyleSheet.create({
   empty: {
     textAlign: 'center',
     marginTop: 35,
+    lineHeight: 20,
   },
 });

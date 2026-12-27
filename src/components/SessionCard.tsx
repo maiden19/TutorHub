@@ -1,4 +1,3 @@
-
 import React from 'react';
 import {
   View,
@@ -15,6 +14,8 @@ type SessionCardProps = {
   session: TutorSession;
   booked: boolean;
   conflict?: boolean;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   onPress: () => void;
 };
 
@@ -33,6 +34,8 @@ export default function SessionCard({
   session,
   booked,
   conflict = false,
+  isFavorite,
+  onToggleFavorite,
   onPress,
 }: SessionCardProps) {
   const { colors, theme } = useTheme();
@@ -41,111 +44,134 @@ export default function SessionCard({
   const subjectTextColor = getTextColor(subjectColor);
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.card,
         {
           backgroundColor: colors.card,
           borderColor: colors.border,
         },
-        pressed && styles.pressed,
       ]}
     >
-      <View style={styles.header}>
-        <View
+      <Pressable
+        onPress={onToggleFavorite}
+        hitSlop={8}
+        style={({ pressed }) => [
+          styles.favoriteButton,
+          pressed && styles.favoritePressed,
+        ]}
+      >
+        <Text
           style={[
-            styles.initialCircle,
-            { backgroundColor: subjectColor },
+            styles.favoriteIcon,
+            { color: isFavorite ? '#E11D48' : colors.secondaryText },
           ]}
         >
-          <Text style={[styles.initial, { color: subjectTextColor }]}>
-            {session.subject.charAt(0).toUpperCase()}
-          </Text>
-        </View>
+          {isFavorite ? '♥' : '♡'}
+        </Text>
+      </Pressable>
 
-        <View style={styles.titleContainer}>
-          <Text style={[styles.subject, { color: colors.text }]}>
-            {session.subject}
-          </Text>
-
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.cardContent,
+          pressed && styles.pressed,
+        ]}
+      >
+        <View style={styles.header}>
           <View
             style={[
-              styles.categoryBadge,
+              styles.initialCircle,
               { backgroundColor: subjectColor },
             ]}
           >
-            <Text style={[styles.category, { color: subjectTextColor }]}>
-              {session.category}
+            <Text style={[styles.initial, { color: subjectTextColor }]}>
+              {session.subject.charAt(0).toUpperCase()}
             </Text>
           </View>
-        </View>
 
-        <View style={styles.statusContainer}>
-          {booked && (
+          <View style={styles.titleContainer}>
+            <Text style={[styles.subject, { color: colors.text }]}>
+              {session.subject}
+            </Text>
+
             <View
               style={[
-                styles.badge,
-                {
-                  backgroundColor:
-                    theme === 'dark' ? '#17452E' : '#DCFCE7',
-                },
+                styles.categoryBadge,
+                { backgroundColor: subjectColor },
               ]}
             >
-              <Text
+              <Text style={[styles.category, { color: subjectTextColor }]}>
+                {session.category}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.statusContainer}>
+            {booked && (
+              <View
                 style={[
-                  styles.badgeText,
+                  styles.badge,
                   {
-                    color: theme === 'dark' ? '#86EFAC' : '#166534',
+                    backgroundColor:
+                      theme === 'dark' ? '#17452E' : '#DCFCE7',
                   },
                 ]}
               >
-                Booked
-              </Text>
-            </View>
-          )}
+                <Text
+                  style={[
+                    styles.badgeText,
+                    {
+                      color: theme === 'dark' ? '#86EFAC' : '#166534',
+                    },
+                  ]}
+                >
+                  Booked
+                </Text>
+              </View>
+            )}
 
-          {conflict && (
-            <View style={styles.conflictBadge}>
-              <Text style={styles.conflictBadgeText}>Conflict</Text>
-            </View>
-          )}
+            {conflict && (
+              <View style={styles.conflictBadge}>
+                <Text style={styles.conflictBadgeText}>Conflict</Text>
+              </View>
+            )}
+          </View>
         </View>
-      </View>
 
-      <Text style={[styles.tutor, { color: colors.text }]}>
-        Tutor: {session.tutor}
-      </Text>
+        <Text style={[styles.tutor, { color: colors.text }]}>
+          Tutor: {session.tutor}
+        </Text>
 
-      <Text style={[styles.schedule, { color: colors.text }]}>
-        {session.day} • {session.start_time} - {session.end_time}
-      </Text>
+        <Text style={[styles.schedule, { color: colors.text }]}>
+          {session.day} • {session.start_time} - {session.end_time}
+        </Text>
 
-      <Text style={[styles.room, { color: colors.secondaryText }]}>
-        {session.room}
-      </Text>
+        <Text style={[styles.room, { color: colors.secondaryText }]}>
+          {session.room}
+        </Text>
 
-      <Text
-        style={[styles.description, { color: colors.secondaryText }]}
-        numberOfLines={2}
-      >
-        {session.description}
-      </Text>
+        <Text
+          style={[styles.description, { color: colors.secondaryText }]}
+          numberOfLines={2}
+        >
+          {session.description}
+        </Text>
 
-      <Text style={[styles.seats, { color: colors.secondaryText }]}>
-        {session.seats} seats available
-      </Text>
-    </Pressable>
+        <Text style={[styles.seats, { color: colors.secondaryText }]}>
+          {session.seats} seats available
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    padding: 16,
     marginVertical: 8,
-    marginHorizontal: 0,
     borderRadius: 16,
     borderWidth: 1,
+    position: 'relative',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -158,13 +184,36 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  cardContent: {
+    padding: 16,
+  },
   pressed: {
     opacity: 0.85,
+  },
+  favoriteButton: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 2,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 17,
+    backgroundColor: 'rgba(128,128,128,0.10)',
+  },
+  favoritePressed: {
+    opacity: 0.6,
+  },
+  favoriteIcon: {
+    fontSize: 23,
+    fontWeight: 'bold',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 12,
+    paddingRight: 34,
   },
   initialCircle: {
     width: 46,
