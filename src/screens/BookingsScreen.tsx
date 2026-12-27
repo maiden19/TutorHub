@@ -1,4 +1,4 @@
-
+﻿
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -319,6 +319,24 @@ export default function BookingsScreen() {
         View and manage your tutoring sessions.
       </Text>
 
+      <View style={styles.summaryGrid}>
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.summaryValue, { color: colors.primary }]}>{myBookings.length}</Text>
+          <Text style={[styles.summaryLabel, { color: colors.secondaryText }]}>Total Bookings</Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.summaryValue, { color: colors.primary }]}>{myBookings.filter(({ booking }) => booking.status === 'Pending').length}</Text>
+          <Text style={[styles.summaryLabel, { color: colors.secondaryText }]}>Pending</Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.summaryValue, { color: colors.primary }]}>{myBookings.filter(({ booking }) => booking.status === 'Confirmed').length}</Text>
+          <Text style={[styles.summaryLabel, { color: colors.secondaryText }]}>Confirmed</Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.summaryValue, { color: colors.primary }]}>{myBookings.filter(({ booking }) => booking.status === 'Completed').length}</Text>
+          <Text style={[styles.summaryLabel, { color: colors.secondaryText }]}>Completed</Text>
+        </View>
+      </View>
       <Text style={[styles.count, { color: colors.secondaryText }]}>
         {filteredBookings.length} booked session(s)
       </Text>
@@ -437,7 +455,7 @@ export default function BookingsScreen() {
                       ]}
                     >
                       {isSelected && (
-                        <Text style={styles.checkmark}>✓</Text>
+                        <Text style={styles.checkmark}>âœ“</Text>
                       )}
                     </View>
 
@@ -491,7 +509,7 @@ export default function BookingsScreen() {
                   Tutor: {session.tutor}
                 </Text>
                 <Text style={[styles.detail, { color: colors.text }]}>
-                  {session.day} · {session.start_time} - {session.end_time}
+                  {session.day} Â· {session.start_time} - {session.end_time}
                 </Text>
                 <Text style={[styles.detail, { color: colors.secondaryText }]}>
                   {session.room}
@@ -507,7 +525,7 @@ export default function BookingsScreen() {
                 </View>
 
                 <Text style={[styles.viewDetails, { color: colors.primary }]}>
-                  View Session Details →
+                  View Session Details â†’
                 </Text>
               </Pressable>
 
@@ -594,6 +612,29 @@ const styles = StyleSheet.create({
   count: {
     fontSize: 12,
     marginBottom: 12,
+  },
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 16,
+  },
+  summaryCard: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    minWidth: '45%',
+    padding: 15,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  summaryValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  summaryLabel: {
+    fontSize: 12,
+    marginTop: 5,
+    fontWeight: '600',
   },
   filterRow: {
     flexDirection: 'row',
@@ -770,3 +811,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 });
+
